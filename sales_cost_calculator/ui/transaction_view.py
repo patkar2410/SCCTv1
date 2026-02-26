@@ -15,31 +15,6 @@ import os
 import subprocess
 import sys
 
-class ToolTip:
-    def __init__(self, widget, text):
-        self.widget = widget
-        self.text = text
-        self.tooltip_window = None
-        self.widget.bind("<Enter>", self.show_tooltip)
-        self.widget.bind("<Leave>", self.hide_tooltip)
-
-    def show_tooltip(self, event=None):
-        x, y, _, _ = self.widget.bbox("insert")
-        x += self.widget.winfo_rootx() + 25
-        y += self.widget.winfo_rooty() + 20
-
-        self.tooltip_window = ctk.CTkToplevel(self.widget)
-        self.tooltip_window.wm_overrideredirect(True)
-        self.tooltip_window.wm_geometry(f"+{x}+{y}")
-
-        label = ctk.CTkLabel(self.tooltip_window, text=self.text, fg_color="gray20", corner_radius=5, padx=10, pady=5)
-        label.pack()
-
-    def hide_tooltip(self, event=None):
-        if self.tooltip_window:
-            self.tooltip_window.destroy()
-            self.tooltip_window = None
-
 class TransactionView(ctk.CTkFrame):
     def __init__(self, parent):
         super().__init__(parent, corner_radius=0, fg_color="transparent")
@@ -47,7 +22,7 @@ class TransactionView(ctk.CTkFrame):
         self.line_items = []
         self.totals = {'total_base': 0, 'total_margin': 0, 'total_tax': 0, 'grand_total': 0}
         self.report_service = ReportService()
-        self.tax_breakdown_details = {} # Store tax details for tooltip
+        self.tax_breakdown_details = {} # Store tax details
         
         # Grid layout
         self.grid_columnconfigure(0, weight=3) # Left panel (Inputs & List)
@@ -95,7 +70,7 @@ class TransactionView(ctk.CTkFrame):
         self.tree_frame = ctk.CTkFrame(self.left_panel)
         self.tree_frame.grid(row=2, column=0, sticky="nsew")
         
-        columns = ('code', 'name', 'qty', 'base', 'margin', 'tax', 'total')
+        columns = ('code', 'name', 'qty', 'base', 'margin', 'total')
         self.tree = ttk.Treeview(self.tree_frame, columns=columns, show='headings')
         
         self.tree.heading('code', text='Code')
@@ -103,14 +78,12 @@ class TransactionView(ctk.CTkFrame):
         self.tree.heading('qty', text='Qty')
         self.tree.heading('base', text='Base Total')
         self.tree.heading('margin', text='Margin Amt')
-        self.tree.heading('tax', text='Tax Amt')
         self.tree.heading('total', text='Line Total')
         
         self.tree.column('code', width=80)
         self.tree.column('qty', width=50)
         self.tree.column('base', width=80)
         self.tree.column('margin', width=80)
-        self.tree.column('tax', width=80)
         self.tree.column('total', width=80)
         
         self.tree.pack(fill="both", expand=True)
@@ -130,6 +103,11 @@ class TransactionView(ctk.CTkFrame):
         
         self.lbl_base = self.create_summary_row("Total Base:")
         self.lbl_margin = self.create_summary_row("Total Margin:")
+        
+        # Container for dynamic tax breakdown rows
+        self.tax_breakdown_frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
+        self.tax_breakdown_frame.pack(fill="x", padx=0, pady=0)
+        
         self.lbl_tax = self.create_summary_row("Total Tax:")
         
         ttk.Separator(self.right_panel).pack(fill="x", padx=20, pady=10)
@@ -147,8 +125,11 @@ class TransactionView(ctk.CTkFrame):
         
         ctk.CTkButton(self.right_panel, text="Clear All", fg_color="firebrick", command=self.clear_all).pack(side="bottom", fill="x", padx=20, pady=(0, 10))
 
-    def create_summary_row(self, label_text, font_size=16, tooltip_text=None):
-        frame = ctk.CTkFrame(self.right_panel, fg_color="transparent")
+    def create_summary_row(self, label_text, font_size=16, parent=None):
+        if parent is None:
+            parent = self.right_panel
+            
+        frame = ctk.CTkFrame(parent, fg_color="transparent")
         frame.pack(fill="x", padx=20, pady=5)
         
         label = ctk.CTkLabel(frame, text=label_text, font=ctk.CTkFont(size=font_size))
@@ -156,9 +137,6 @@ class TransactionView(ctk.CTkFrame):
         
         value_lbl = ctk.CTkLabel(frame, text="$0.00", font=ctk.CTkFont(size=font_size, weight="bold"))
         value_lbl.pack(side="right")
-        
-        if tooltip_text:
-            ToolTip(value_lbl, tooltip_text)
             
         return value_lbl
 
@@ -290,7 +268,6 @@ class TransactionView(ctk.CTkFrame):
                 item['quantity'],
                 f"${item['line_base']:.2f}",
                 f"${item['margin_amount']:.2f}",
-                f"${item['tax_amount']:.2f}",
                 f"${item['final_total']:.2f}"
             ))
             
@@ -313,14 +290,18 @@ class TransactionView(ctk.CTkFrame):
                     amount = tax['amount']
                     tax_breakdown[name] = tax_breakdown.get(name, 0.0) + amount
             
-            tooltip_lines = ["Tax Breakdown:"]
-            for name, amount in tax_breakdown.items():
-                tooltip_lines.append(f"{name}: ${amount:,.2f}")
+            # Clear previous breakdown rows
+            for widget in self.tax_breakdown_frame.winfo_children():
+                widget.destroy()
             
-            # Re-bind tooltip with new text
-            self.lbl_tax.unbind("<Enter>")
-            self.lbl_tax.unbind("<Leave>")
-            ToolTip(self.lbl_tax, "\n".join(tooltip_lines))
+            # Add dynamic rows
+            for name, amount in tax_breakdown.items():
+                row = ctk.CTkFrame(self.tax_breakdown_frame, fg_color="transparent")
+                row.pack(fill="x", padx=20, pady=2)
+                
+                # Indent slightly to show it's a breakdown
+                ctk.CTkLabel(row, text=f"  ↳ {name}:", font=ctk.CTkFont(size=14, slant="italic")).pack(side="left")
+                ctk.CTkLabel(row, text=f"${amount:,.2f}", font=ctk.CTkFont(size=14)).pack(side="right")
             
         finally:
             session.close()

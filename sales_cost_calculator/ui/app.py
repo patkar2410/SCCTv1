@@ -4,6 +4,7 @@ from ui.product_view import ProductView
 from ui.customer_view import CustomerView
 from ui.tax_view import TaxView
 from ui.transaction_view import TransactionView
+from ui.settings_view import SettingsView
 from config.settings import APP_NAME, APP_VERSION, APP_THEME, APP_COLOR_THEME
 from utils.logger import setup_logger
 
@@ -26,7 +27,7 @@ class App(ctk.CTk):
         # Create Navigation Frame
         self.navigation_frame = ctk.CTkFrame(self, corner_radius=0)
         self.navigation_frame.grid(row=0, column=0, sticky="nsew")
-        self.navigation_frame.grid_rowconfigure(6, weight=1)
+        self.navigation_frame.grid_rowconfigure(7, weight=1)  # Adjusted weight row
 
         self.logo_label = ctk.CTkLabel(self.navigation_frame, text=APP_NAME,
                                        font=ctk.CTkFont(size=20, weight="bold"))
@@ -39,6 +40,7 @@ class App(ctk.CTk):
         self.create_nav_button("Customers", self.show_customers, 3)
         self.create_nav_button("Tax Rules", self.show_tax_rules, 4)
         self.create_nav_button("New Transaction", self.show_transactions, 5)
+        self.create_nav_button("Settings", self.show_settings, 6) # Added Settings button
 
         # Views
         self.views = {}
@@ -50,6 +52,7 @@ class App(ctk.CTk):
         self.views['customers'] = CustomerView(self)
         self.views['tax_rules'] = TaxView(self)
         self.views['transactions'] = TransactionView(self)
+        self.views['settings'] = SettingsView(self) # Initialize SettingsView
 
         # Select default view
         self.select_frame_by_name("Dashboard")
@@ -83,6 +86,8 @@ class App(ctk.CTk):
             self.current_view = self.views['tax_rules']
         elif name == "New Transaction":
             self.current_view = self.views['transactions']
+        elif name == "Settings":
+            self.current_view = self.views['settings']
 
         if self.current_view:
             self.current_view.grid(row=0, column=1, sticky="nsew")
@@ -103,3 +108,6 @@ class App(ctk.CTk):
 
     def show_transactions(self):
         self.select_frame_by_name("New Transaction")
+
+    def show_settings(self):
+        self.select_frame_by_name("Settings")
